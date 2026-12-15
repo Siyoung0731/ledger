@@ -49,12 +49,12 @@ def find_expense(conn, expense_id):
     ).fetchone()
 
 
-def update_amount(conn, expense_id, amount):
-    """번호(id)가 일치하는 지출의 금액만 바꾼다."""
+def update_expense(conn, expense_id, amount, category):
+    """번호(id)가 일치하는 지출의 금액과 카테고리를 바꾼다."""
     with conn:
         conn.execute(
-            "UPDATE expenses SET amount = ? WHERE id = ?",
-            (amount, expense_id),
+            "UPDATE expenses SET amount = ?, category = ? WHERE id = ?",
+            (amount, category, expense_id),
         )
 
 
@@ -89,10 +89,15 @@ def ask_text(prompt):
         print("  비워 둘 수 없어요.")
 
 
-def ask_amount(prompt="금액(원): "):
-    """1 이상의 정수를 입력받는다. 쉼표(4,500)도 허용."""
+def ask_amount(prompt="금액(원): ", default=None):
+    """1 이상의 정수를 입력받는다. 쉼표(4,500)도 허용.
+
+    default가 있으면, 그냥 Enter를 쳤을 때 default를 돌려준다.
+    """
     while True:
         text = input(prompt).strip().replace(",", "")
+        if text == "" and default is not None:
+            return default
         try:
             amount = int(text)
         except ValueError:
@@ -144,14 +149,17 @@ def ask_expense(conn, prompt):
     return row
 
 
-def edit_amount(conn):
-    """메뉴 3: 번호를 골라 금액을 수정한다."""
+def edit_expense(conn):
+    """메뉴 3: 번호를 골라 금액과 카테고리를 수정한다."""
     row = ask_expense(conn, "수정할 번호: ")
     if row is None:
         return
     print(format_expense(row))
-    amount = ask_amount("새 금액(원): ")
-    update_amount(conn, row[0], amount)
+    expense_id, _, _, old_amount, old_category = row
+    amount = ask_amount("새 금액(원, Enter = 그대로): ", default=old_amount)
+    # 빈 칸(Enter)이면 `or` 뒤의 원래 카테고리를 그대로 쓴다.
+    category = input("새 카테고리 (Enter = 그대로): ").strip() or old_category
+    update_expense(conn, expense_id, amount, category)
     print("수정했어요!")
 
 
@@ -176,7 +184,7 @@ def main():
             print("\n=== 가계부 ===")
             print("1. 기록 추가")
             print("2. 전체 보기")
-            print("3. 금액 수정")
+            print("3. 금액·카테고리 수정")
             print("4. 삭제")
             print("5. 종료")
             choice = input("번호를 고르세요: ").strip()
@@ -185,7 +193,7 @@ def main():
             elif choice == "2":
                 show_expenses(conn)
             elif choice == "3":
-                edit_amount(conn)
+                edit_expense(conn)
             elif choice == "4":
                 remove_expense(conn)
             elif choice == "5":
