@@ -41,6 +41,17 @@ def list_expenses(conn):
     ).fetchall()
 
 
+def list_expenses_between(conn, start_month, end_month):
+    """start_month부터 end_month까지(양쪽 달 포함)의 지출을 날짜순으로 돌려준다."""
+    # substr(date, 1, 7)은 '2026-12-15'에서 앞 7글자 '2026-12'만 잘라 낸다.
+    # BETWEEN은 시작 값과 끝 값을 모두 포함한다.
+    return conn.execute(
+        "SELECT id, date, item, amount, category FROM expenses "
+        "WHERE substr(date, 1, 7) BETWEEN ? AND ? ORDER BY date, id",
+        (start_month, end_month),
+    ).fetchall()
+
+
 def find_expense(conn, expense_id):
     """번호(id)가 일치하는 지출 한 건을 돌려준다. 없으면 None."""
     return conn.execute(
@@ -78,6 +89,19 @@ def ask_date():
             return datetime.strptime(text, "%Y-%m-%d").date().isoformat()
         except ValueError:
             print("  날짜 형식이 올바르지 않아요. 예: 2026-12-14")
+
+
+def ask_month(label):
+    """연도와 월을 입력받는다. 그냥 Enter를 치면 이번 달."""
+    while True:
+        text = input(f"{label} (YYYY-MM, Enter = 이번 달): ").strip()
+        if text == "":
+            return date.today().strftime("%Y-%m")
+        try:
+            # 2026-1처럼 입력해도 2026-01로 맞춰야 비교가 정확하다.
+            return datetime.strptime(text, "%Y-%m").strftime("%Y-%m")
+        except ValueError:
+            print("  형식이 올바르지 않아요. 예: 2026-12")
 
 
 def ask_text(prompt):
@@ -126,6 +150,23 @@ def show_expenses(conn):
         return
     for row in rows:
         print(format_expense(row))
+
+
+def show_expenses_between(conn):
+    """메뉴 5: 기간을 입력받아 그 기간의 지출과 합계를 보여 준다."""
+    start_month = ask_month("시작 연월")
+    end_month = ask_month("끝 연월")
+    if start_month > end_month:
+        print("시작 연월이 끝 연월보다 늦어요. 다시 확인해 주세요.")
+        return
+    rows = list_expenses_between(conn, start_month, end_month)
+    if not rows:
+        print("그 기간에는 기록이 없어요.")
+    for row in rows:
+        print(format_expense(row))
+    # row[3]은 금액. 기록이 없으면 합계는 0이 된다.
+    total = sum(row[3] for row in rows)
+    print(f"합계: {total:,}원")
 
 
 def format_expense(row):
@@ -186,7 +227,8 @@ def main():
             print("2. 전체 보기")
             print("3. 금액·카테고리 수정")
             print("4. 삭제")
-            print("5. 종료")
+            print("5. 기간별 보기")
+            print("6. 종료")
             choice = input("번호를 고르세요: ").strip()
             if choice == "1":
                 record_expense(conn)
@@ -197,10 +239,12 @@ def main():
             elif choice == "4":
                 remove_expense(conn)
             elif choice == "5":
+                show_expenses_between(conn)
+            elif choice == "6":
                 print("안녕히 가세요!")
                 break
             else:
-                print("1~5 중에서 골라 주세요.")
+                print("1~6 중에서 골라 주세요.")
     finally:
         conn.close()
 
