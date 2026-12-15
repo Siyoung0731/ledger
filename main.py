@@ -174,7 +174,7 @@ def main():
     try:
         while True:
             print("\n=== 가계부 ===")
-            print("1. 지출 기록")
+            print("1. 기록 추가")
             print("2. 전체 보기")
             print("3. 금액 수정")
             print("4. 삭제")
